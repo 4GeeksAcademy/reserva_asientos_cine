@@ -1,26 +1,619 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hello World with Typescript</title>
-  </head>
-  <body class="min-h-screen bg-slate-100 text-slate-900">
-    <main class="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-6 p-6">
-      <h1 class="text-4xl font-bold tracking-tight">Hello World with Typescript</h1>
+    <title>🎬 Sistema de Reserva de Asientos - Cine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      }
+      
+      .seat {
+        transition: all 0.2s ease;
+        border: 2px solid transparent;
+        font-weight: bold;
+        font-size: 0.75rem;
+      }
+      
+      .seat:hover:not(.occupied):not(:disabled) {
+        transform: scale(1.15);
+        box-shadow: 0 0 15px rgba(16, 185, 129, 0.8);
+      }
+      
+      .seat.available {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        cursor: pointer;
+        color: white;
+      }
+      
+      .seat.available:active:not(:disabled) {
+        transform: scale(0.95);
+      }
+      
+      .seat.occupied {
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        cursor: not-allowed;
+        opacity: 0.6;
+        color: white;
+      }
+      
+      .seat.selected {
+        background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+        box-shadow: 0 0 20px rgba(245, 158, 11, 0.8);
+        border-color: #fcd34d;
+        color: black;
+        font-weight: bold;
+      }
+      
+      .notification {
+        animation: slideIn 0.3s ease-out;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        max-width: 400px;
+      }
+      
+      @keyframes slideIn {
+        from {
+          transform: translateY(-120%);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+      
+      @keyframes fadeOut {
+        to {
+          opacity: 0;
+          transform: translateY(-20px);
+        }
+      }
+      
+      .notification.fade-out {
+        animation: fadeOut 0.3s ease-out forwards;
+      }
+      
+      .progress-bar {
+        height: 12px;
+        background: rgba(51, 65, 85, 0.5);
+        border-radius: 9999px;
+        overflow: hidden;
+        border: 1px solid rgba(100, 116, 139, 0.3);
+      }
+      
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #10b981 0%, #fbbf24 50%, #ef4444 100%);
+        transition: width 0.4s ease;
+      }
+      
+      .card {
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.9));
+        border: 1px solid rgba(100, 116, 139, 0.2);
+        border-radius: 1rem;
+        backdrop-filter: blur(10px);
+      }
 
-      <section class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <img
-          src="/rigo-baby.jpg"
-          alt="Hello Rigo"
-          class="h-64 w-full bg-slate-50 object-contain p-2"
-        />
-        <div class="p-5">
-          <h2 class="text-xl font-semibold text-slate-900">Hello Rigo</h2>
-          <p id="app" class="mt-2 text-sm text-slate-600"></p>
+      .column-header {
+        width: 2.5rem;
+        text-align: center;
+        font-weight: bold;
+        color: #94a3b8;
+        font-size: 0.75rem;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+    <!-- Header -->
+    <header class="border-b border-slate-700 bg-slate-900/50 backdrop-blur sticky top-0 z-40">
+      <div class="mx-auto max-w-7xl px-4 py-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-400">
+              🎬 CineMax - Reserva de Asientos
+            </h1>
+            <p class="mt-1 text-slate-400">Sistema inteligente de gestión de salas</p>
+          </div>
+          <div class="text-right">
+            <p class="text-sm text-slate-400">Sala Principal</p>
+            <p class="text-2xl font-bold">8 × 10 Asientos</p>
+          </div>
         </div>
-      </section>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="mx-auto max-w-7xl px-4 py-8">
+      <!-- Notifications -->
+      <div id="notification-container" class="fixed top-24 right-6 z-50 space-y-2 flex flex-col"></div>
+
+      <div class="grid gap-8 lg:grid-cols-4">
+        <!-- Left: Seat Map (3 columns) -->
+        <div class="lg:col-span-3">
+          <div class="card p-8">
+            <h2 class="mb-6 text-3xl font-bold">Mapa de Asientos</h2>
+            
+            <!-- Screen -->
+            <div class="mb-10 text-center">
+              <div class="mx-auto w-full max-w-2xl rounded-full border-4 border-yellow-400 bg-gradient-to-b from-slate-700 to-slate-800 py-4">
+                <p class="font-bold text-yellow-400 text-lg">🎞️ PANTALLA 🎞️</p>
+              </div>
+            </div>
+
+            <!-- Seats Grid with Column Headers -->
+            <div id="seats-container" class="space-y-2 bg-slate-900/30 p-6 rounded-lg">
+              <!-- Column Headers -->
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-10 flex-shrink-0"></div>
+                <div class="flex gap-2">
+                  <!-- Generated column numbers -->
+                  <div id="column-headers" class="flex gap-2"></div>
+                </div>
+              </div>
+
+              <!-- Rows with Seats -->
+              <div id="rows-container">
+                <!-- Generated by JavaScript -->
+              </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="mt-8 grid grid-cols-3 gap-4 rounded-xl border border-slate-700 bg-slate-900/50 p-4">
+              <div class="flex items-center gap-3">
+                <div class="seat h-8 w-8 rounded available flex items-center justify-center">L</div>
+                <span class="text-sm">Disponible</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="seat h-8 w-8 rounded occupied flex items-center justify-center">X</div>
+                <span class="text-sm">Ocupado</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="seat h-8 w-8 rounded selected flex items-center justify-center">✓</div>
+                <span class="text-sm">Seleccionado</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Sidebar (1 column) -->
+        <div class="space-y-6">
+          <!-- Estadísticas -->
+          <div class="card p-6">
+            <h3 class="mb-5 text-2xl font-bold text-green-400">📊 Estadísticas</h3>
+            
+            <div class="space-y-4">
+              <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                <p class="text-sm text-slate-400">Total de Asientos</p>
+                <p class="text-3xl font-bold text-blue-400">80</p>
+              </div>
+              
+              <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                <p class="text-sm text-slate-400">✅ Disponibles</p>
+                <p id="available-seats" class="text-3xl font-bold text-green-400">80</p>
+              </div>
+              
+              <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                <p class="text-sm text-slate-400">❌ Ocupados</p>
+                <p id="occupied-seats" class="text-3xl font-bold text-red-400">0</p>
+              </div>
+              
+              <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                <p class="text-sm text-slate-400">📈 Ocupación</p>
+                <div class="mt-3 progress-bar">
+                  <div id="occupancy-fill" class="progress-fill" style="width: 0%"></div>
+                </div>
+                <p id="occupancy-percent" class="mt-2 text-lg font-bold text-slate-200">0.0%</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Acciones -->
+          <div class="card p-6">
+            <h3 class="mb-4 text-xl font-bold text-blue-400">⚙️ Acciones</h3>
+            <div class="space-y-2">
+              <button id="find-adjacent-btn" class="w-full rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-3 font-semibold transition hover:from-blue-700 hover:to-blue-800 active:scale-95">
+                🔍 Buscar Contiguos
+              </button>
+              <button id="clear-selection-btn" class="w-full rounded-lg bg-gradient-to-r from-orange-600 to-orange-700 px-4 py-3 font-semibold transition hover:from-orange-700 hover:to-orange-800 active:scale-95">
+                ✖️ Limpiar Selección
+              </button>
+              <button id="reset-hall-btn" class="w-full rounded-lg bg-gradient-to-r from-slate-600 to-slate-700 px-4 py-3 font-semibold transition hover:from-slate-700 hover:to-slate-800 active:scale-95">
+                🔄 Reiniciar Sala
+              </button>
+            </div>
+          </div>
+
+          <!-- Reserva Actual -->
+          <div class="card p-6">
+            <h3 class="mb-4 text-xl font-bold text-yellow-400">🎫 Tu Reserva</h3>
+            <div id="reservation-info" class="rounded-lg bg-slate-900/50 p-4 text-center border border-slate-700 mb-4">
+              <p class="text-slate-400 text-sm">No hay asientos seleccionados</p>
+            </div>
+            <button id="confirm-reservation-btn" class="w-full rounded-lg bg-gradient-to-r from-green-600 to-green-700 px-4 py-3 font-semibold transition hover:from-green-700 hover:to-green-800 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:from-gray-600 disabled:to-gray-700" disabled>
+              ✓ Confirmar Reserva
+            </button>
+          </div>
+        </div>
+      </div>
     </main>
-    <script type="module" src="/src/main.ts"></script>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-700 bg-slate-900/50 backdrop-blur py-6 mt-16">
+      <div class="mx-auto max-w-7xl px-4 text-center text-slate-400">
+        <p>🎬 Sistema de Reserva de Asientos CineMax | © 2024 - Todos los derechos reservados</p>
+      </div>
+    </footer>
+
+    <script type="module">
+      // ============================================
+      // FUNCIONES - SOLO ARREGLOS BIDIMENSIONALES
+      // Sin objetos ni clases
+      // ============================================
+      
+      // Inicializar matriz bidimensional de asientos
+      function initializeSeatsMatrix(rows = 8, columns = 10) {
+        return Array.from({ length: rows }, () =>
+          Array.from({ length: columns }, () => 0)
+        );
+      }
+
+      // Obtener estadísticas de asientos
+      function getSeatStatistics(matrix) {
+        let available = 0;
+        let occupied = 0;
+        
+        matrix.forEach(row => {
+          row.forEach(seat => {
+            if (seat === 0) available++;
+            else occupied++;
+          });
+        });
+        
+        return [available, occupied]; // Retorna arreglo: [disponibles, ocupados]
+      }
+
+      // Reservar un asiento
+      function reserveSeatMatrix(matrix, row, col) {
+        if (row < 1 || row > 8 || col < 1 || col > 10) {
+          return { success: false, message: '❌ Posición inválida' };
+        }
+        
+        const r = row - 1;
+        const c = col - 1;
+        
+        if (matrix[r][c] === 1) {
+          return { success: false, message: `❌ Asiento ya ocupado` };
+        }
+        
+        matrix[r][c] = 1;
+        return { 
+          success: true, 
+          message: `✅ Reserva confirmada - Fila ${row}, Asiento ${col}` 
+        };
+      }
+
+      // Liberar un asiento
+      function releaseSeatMatrix(matrix, row, col) {
+        if (row < 1 || row > 8 || col < 1 || col > 10) {
+          return { success: false, message: '❌ Posición inválida' };
+        }
+        
+        const r = row - 1;
+        const c = col - 1;
+        
+        if (matrix[r][c] === 0) {
+          return { success: false, message: `❌ Asiento no estaba ocupado` };
+        }
+        
+        matrix[r][c] = 0;
+        return { 
+          success: true, 
+          message: `✅ Asiento liberado - Fila ${row}, Asiento ${col}` 
+        };
+      }
+
+      // Buscar dos asientos contiguos
+      function findTwoAdjacentSeatsMatrix(matrix) {
+        for (let row = 0; row < matrix.length; row++) {
+          for (let col = 0; col < matrix[row].length - 1; col++) {
+            if (matrix[row][col] === 0 && matrix[row][col + 1] === 0) {
+              return {
+                success: true,
+                message: `✅ Asientos contiguos encontrados - Fila ${row + 1}, Asientos ${col + 1} y ${col + 2}`
+              };
+            }
+          }
+        }
+        
+        // Verificar si la sala está llena
+        const [available, occupied] = getSeatStatistics(matrix);
+        if (occupied === 80) {
+          return {
+            success: false,
+            message: '❌ Sala llena - No hay asientos disponibles'
+          };
+        }
+        
+        return {
+          success: false,
+          message: '❌ No hay asientos contiguos disponibles'
+        };
+      }
+
+      // ============================================
+      // ESTADO GLOBAL - SOLO ARREGLOS
+      // ============================================
+      
+      let hall = initializeSeatsMatrix(8, 10);
+      let selectedSeats = new Set(); // Solo para UI
+      const ROWS = 8;
+      const COLS = 10;
+
+      // ============================================
+      // ELEMENTOS DEL DOM
+      // ============================================
+      
+      const columnHeadersContainer = document.getElementById('column-headers');
+      const rowsContainer = document.getElementById('rows-container');
+      const availableSeatsEl = document.getElementById('available-seats');
+      const occupiedSeatsEl = document.getElementById('occupied-seats');
+      const occupancyFill = document.getElementById('occupancy-fill');
+      const occupancyPercent = document.getElementById('occupancy-percent');
+      const reservationInfo = document.getElementById('reservation-info');
+      const confirmBtn = document.getElementById('confirm-reservation-btn');
+      const findAdjacentBtn = document.getElementById('find-adjacent-btn');
+      const clearSelectionBtn = document.getElementById('clear-selection-btn');
+      const resetHallBtn = document.getElementById('reset-hall-btn');
+      const notificationContainer = document.getElementById('notification-container');
+
+      // ============================================
+      // FUNCIONES DE INTERFAZ
+      // ============================================
+
+      // Mostrar notificaciones
+      function showNotification(message, type = 'info') {
+        const notification = document.createElement('div');
+        
+        let bgClass = 'bg-blue-500/20 border-blue-500 text-blue-300';
+        let icon = 'ℹ️';
+        
+        if (type === 'success') {
+          bgClass = 'bg-green-500/20 border-green-500 text-green-300';
+          icon = '✅';
+        } else if (type === 'error') {
+          bgClass = 'bg-red-500/20 border-red-500 text-red-300';
+          icon = '❌';
+        } else if (type === 'warning') {
+          bgClass = 'bg-yellow-500/20 border-yellow-500 text-yellow-300';
+          icon = '⚠️';
+        }
+        
+        notification.className = `notification rounded-lg px-5 py-3 backdrop-blur border text-sm font-medium ${bgClass}`;
+        notification.innerHTML = `${icon} ${message}`;
+        notificationContainer.appendChild(notification);
+
+        setTimeout(() => {
+          notification.classList.add('fade-out');
+          setTimeout(() => notification.remove(), 300);
+        }, 4000);
+      }
+
+      // Generar encabezados de columnas
+      function renderColumnHeaders() {
+        columnHeadersContainer.innerHTML = '';
+        for (let col = 1; col <= COLS; col++) {
+          const header = document.createElement('div');
+          header.className = 'column-header';
+          header.textContent = col;
+          columnHeadersContainer.appendChild(header);
+        }
+      }
+
+      // Generar el mapa interactivo de asientos
+      function renderSeats() {
+        rowsContainer.innerHTML = '';
+        
+        for (let row = 0; row < ROWS; row++) {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex items-center gap-2';
+          
+          // Número de fila
+          const rowLabel = document.createElement('div');
+          rowLabel.className = 'w-10 text-center text-xs font-bold text-slate-400 flex-shrink-0';
+          rowLabel.textContent = `F${row + 1}`;
+          rowDiv.appendChild(rowLabel);
+
+          // Contenedor de asientos en la fila
+          const seatsRow = document.createElement('div');
+          seatsRow.className = 'flex gap-2';
+          
+          for (let col = 0; col < COLS; col++) {
+            const seatBtn = document.createElement('button');
+            const seatKey = `${row}-${col}`;
+            const isOccupied = hall[row][col] === 1;
+            const isSelected = selectedSeats.has(seatKey);
+
+            let seatLabel = '';
+            if (isOccupied) {
+              seatLabel = 'X';
+            } else if (isSelected) {
+              seatLabel = '✓';
+            } else {
+              seatLabel = 'L';
+            }
+
+            seatBtn.className = `seat h-10 w-10 rounded-md flex items-center justify-center ${
+              isOccupied 
+                ? 'occupied' 
+                : isSelected
+                ? 'selected'
+                : 'available'
+            }`;
+            
+            seatBtn.textContent = seatLabel;
+            seatBtn.title = `Fila ${row + 1}, Asiento ${col + 1}`;
+            
+            if (!isOccupied) {
+              seatBtn.addEventListener('click', () => toggleSeat(row, col, seatKey));
+            } else {
+              seatBtn.disabled = true;
+            }
+
+            seatsRow.appendChild(seatBtn);
+          }
+
+          rowDiv.appendChild(seatsRow);
+          rowsContainer.appendChild(rowDiv);
+        }
+      }
+
+      // Alternar selección de asientos
+      function toggleSeat(row, col, seatKey) {
+        if (hall[row][col] === 0) {
+          if (selectedSeats.has(seatKey)) {
+            selectedSeats.delete(seatKey);
+            showNotification(`Asiento Fila ${row + 1} deseleccionado`, 'info');
+          } else {
+            selectedSeats.add(seatKey);
+            showNotification(`✓ Asiento Fila ${row + 1}, Asiento ${col + 1} seleccionado`, 'success');
+          }
+          updateUI();
+        }
+      }
+
+      // Actualizar toda la interfaz
+      function updateUI() {
+        renderSeats();
+        updateStatistics();
+        updateReservationInfo();
+      }
+
+      // Actualizar estadísticas en tiempo real
+      function updateStatistics() {
+        const [available, occupied] = getSeatStatistics(hall);
+        
+        availableSeatsEl.textContent = available;
+        occupiedSeatsEl.textContent = occupied;
+        
+        const occupancyValue = (occupied / 80) * 100;
+        occupancyFill.style.width = occupancyValue + '%';
+        occupancyPercent.textContent = occupancyValue.toFixed(1) + '%';
+      }
+
+      // Actualizar información de reserva
+      function updateReservationInfo() {
+        if (selectedSeats.size === 0) {
+          reservationInfo.innerHTML = `
+            <div>
+              <p class="text-slate-400 text-sm">No hay asientos seleccionados</p>
+            </div>
+          `;
+          confirmBtn.disabled = true;
+        } else {
+          const seatsArray = Array.from(selectedSeats).sort().map(key => {
+            const [row, col] = key.split('-').map(Number);
+            return `F${row + 1}-A${col + 1}`;
+          });
+          
+          reservationInfo.innerHTML = `
+            <div class="text-left">
+              <p class="text-green-400 font-bold text-lg mb-2">
+                🎫 ${selectedSeats.size} asiento(s) seleccionado(s)
+              </p>
+              <p class="text-slate-300 text-sm">${seatsArray.join(' + ')}</p>
+            </div>
+          `;
+          confirmBtn.disabled = false;
+        }
+      }
+
+      // ============================================
+      // EVENT LISTENERS
+      // ============================================
+
+      confirmBtn.addEventListener('click', () => {
+        if (selectedSeats.size === 0) {
+          showNotification('Selecciona asientos primero', 'warning');
+          return;
+        }
+
+        let allConfirmed = true;
+        const reservedSeats = [];
+
+        selectedSeats.forEach(seatKey => {
+          const [row, col] = seatKey.split('-').map(Number);
+          const result = reserveSeatMatrix(hall, row + 1, col + 1);
+          
+          if (result.success) {
+            reservedSeats.push(`F${row + 1}-A${col + 1}`);
+          } else {
+            allConfirmed = false;
+            showNotification(result.message, 'error');
+          }
+        });
+
+        if (allConfirmed && reservedSeats.length > 0) {
+          selectedSeats.clear();
+          showNotification(`✅ Reserva confirmada: ${reservedSeats.join(', ')}`, 'success');
+        }
+        
+        updateUI();
+      });
+
+      clearSelectionBtn.addEventListener('click', () => {
+        if (selectedSeats.size === 0) {
+          showNotification('No hay asientos seleccionados', 'info');
+          return;
+        }
+        selectedSeats.clear();
+        updateUI();
+        showNotification('✖️ Selección limpiada', 'info');
+      });
+
+      findAdjacentBtn.addEventListener('click', () => {
+        const result = findTwoAdjacentSeatsMatrix(hall);
+        
+        if (result.success) {
+          // Extraer posiciones del mensaje
+          const match = result.message.match(/Fila (\d+), Asientos (\d+) y (\d+)/);
+          if (match) {
+            const row = parseInt(match[1]) - 1;
+            const col1 = parseInt(match[2]) - 1;
+            const col2 = parseInt(match[3]) - 1;
+            
+            selectedSeats.clear();
+            selectedSeats.add(`${row}-${col1}`);
+            selectedSeats.add(`${row}-${col2}`);
+            
+            updateUI();
+            showNotification(`🔍 ${result.message}`, 'success');
+          }
+        } else {
+          showNotification(result.message, 'error');
+        }
+      });
+
+      resetHallBtn.addEventListener('click', () => {
+        if (confirm('⚠️ ¿Seguro? Esto liberará todos los asientos reservados en la sala.')) {
+          hall = initializeSeatsMatrix(8, 10);
+          selectedSeats.clear();
+          updateUI();
+          showNotification('🔄 Sala reiniciada completamente', 'success');
+        }
+      });
+
+      // Inicializar la aplicación
+      renderColumnHeaders();
+      updateUI();
+      showNotification('👋 Bienvenido al sistema de reserva CineMax', 'success');
+    </script>
   </body>
 </html>
